@@ -159,7 +159,8 @@ Voice_Cocks/
 ├── start_electron.bat        # запуск одним кликом
 │
 ├── .github/workflows/        # сборка установщика (GitHub Actions)
-├── LICENSE                   # лицензия MIT
+├── LICENSE                   # лицензия Apache-2.0
+├── NOTICE                    # уведомление об авторстве (Apache-2.0)
 │
 ├── models/                   # модели (скачиваются автоматически)
 │   └── opus-mt-en-ru/
@@ -267,7 +268,9 @@ segmenter = Segmenter(aggressiveness=2, silence_ms=1000, max_utterance_ms=15000)
 
 ## 📄 Лицензия
 
-[MIT](LICENSE)
+[Apache-2.0](LICENSE) — при копировании/распространении необходимо сохранять файлы `LICENSE` и `NOTICE` с указанием авторства.
+
+© 2026 Anti6ot
 
 ---
 

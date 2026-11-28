@@ -3,7 +3,7 @@
 build/
 dist/
 *.spec
-
+/docs/ARTICLE.md
 # Виртуальное окружение и кэш Python
 venv/
 __pycache__/
