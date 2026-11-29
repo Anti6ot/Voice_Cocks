@@ -11,8 +11,8 @@ let backendProcess = null;
 function startBackend() {
     if (!app.isPackaged) return; // в dev-режиме бэкенд запускается отдельно (start_electron.bat)
 
-    const backendPath = path.join(process.resourcesPath, 'backend', 'voicecocks-backend.exe');
-    const logDir = path.join(app.getPath('appData'), 'VoiceCocks');
+    const backendPath = path.join(process.resourcesPath, 'backend', 'voicespell-backend.exe');
+    const logDir = path.join(app.getPath('appData'), 'VoiceSpell');
     const logFile = path.join(logDir, 'backend.log');
 
     try { fs.mkdirSync(logDir, { recursive: true }); } catch (e) {}

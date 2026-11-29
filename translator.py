@@ -16,7 +16,7 @@ def _get_model_dir():
         if os.path.isfile(os.path.join(bundled, "model.bin")):
             return bundled
         appdata = os.environ.get("APPDATA") or os.path.expanduser("~")
-        return os.path.join(appdata, "VoiceCocks", "models", "opus-mt-en-ru")
+        return os.path.join(appdata, "VoiceSpell", "models", "opus-mt-en-ru")
     return os.path.join(os.path.dirname(os.path.abspath(__file__)), "models", "opus-mt-en-ru")
 
 

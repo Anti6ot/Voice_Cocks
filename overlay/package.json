@@ -1,7 +1,7 @@
 {
-  "name": "voicecocks",
+  "name": "voicespell",
   "version": "1.0.0",
-  "description": "Voice Cocks — переводчик Discord/YouTube (EN->RU) в реальном времени",
+  "description": "Voice Spell — переводчик Discord/YouTube (EN->RU) в реальном времени",
   "author": "Anti6ot",
   "license": "Apache-2.0",
   "main": "main.js",
@@ -17,15 +17,15 @@
     "electron-builder": "^24.13.3"
   },
   "build": {
-    "appId": "com.voicecocks.app",
-    "productName": "VoiceCocks",
+    "appId": "com.voicespell.app",
+    "productName": "VoiceSpell",
     "directories": {
       "output": "dist"
     },
     "extraResources": [
       {
-        "from": "../dist/voicecocks-backend.exe",
-        "to": "backend/voicecocks-backend.exe"
+        "from": "../dist/voicespell-backend.exe",
+        "to": "backend/voicespell-backend.exe"
       }
     ],
     "win": {

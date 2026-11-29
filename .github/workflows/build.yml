@@ -39,7 +39,7 @@ jobs:
 
       - name: Build Python backend (exe)
         run: |
-          pyinstaller --onefile --noconfirm --name voicecocks-backend `
+          pyinstaller --onefile --noconfirm --name voicespell-backend `
             --add-data "models;models" `
             --collect-all ctranslate2 `
             --collect-all faster_whisper `
@@ -66,7 +66,7 @@ jobs:
 
       - name: Verify build output
         run: |
-          dir dist\voicecocks-backend.exe
+          dir dist\voicespell-backend.exe
           dir overlay\dist
 
       - name: Create GitHub Release

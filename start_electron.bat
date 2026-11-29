@@ -4,7 +4,7 @@ chcp 65001 >nul
 cd /d "%~dp0"
 
 echo ============================================================
-echo    Voice Cocks — запуск (overlay + консоль с переводом)
+echo    Voice Spell — запуск (overlay + консоль с переводом)
 echo ============================================================
 echo.
 
@@ -88,7 +88,7 @@ timeout /t 4 /nobreak >nul
 :: ------------------------------------------------------------------
 :: 6. Overlay Electron — напрямую, без консольного окна npx
 :: ------------------------------------------------------------------
-start "Voice Cocks Overlay" "overlay\node_modules\electron\dist\electron.exe" "overlay"
+start "Voice Spell Overlay" "overlay\node_modules\electron\dist\electron.exe" "overlay"
 
 echo.
 echo Готово.

@@ -1,8 +1,8 @@
-# 🎧 VOICE_COCKS — переводчик Discord / YouTube (EN → RU) в реальном времени
+# 🎧 Voice_Spell — переводчик Discord / YouTube (EN → RU) в реальном времени
 
-![Version](https://img.shields.io/github/v/release/Anti6ot/Voice_Cocks)
-![Downloads](https://img.shields.io/github/downloads/Anti6ot/Voice_Cocks/total)
-![License](https://img.shields.io/github/license/Anti6ot/Voice_Cocks)
+![Version](https://img.shields.io/github/v/release/Anti6ot/Voice_Spell)
+![Downloads](https://img.shields.io/github/downloads/Anti6ot/Voice_Spell/total)
+![License](https://img.shields.io/github/license/Anti6ot/Voice_Spell)
 
 ![Демонстрация работы](docs/demo.gif)
 
@@ -68,7 +68,7 @@
 
 ### Вариант A — готовый установщик
 
-1. Скачай последний релиз `VoiceCocks Setup *.exe` со страницы [Releases](https://github.com/Anti6ot/Voice_Cocks/releases).
+1. Скачай последний релиз `VoiceSpell Setup *.exe` со страницы [Releases](https://github.com/Anti6ot/Voice_Spell/releases).
 2. Установи и запусти.
 3. Выбери устройство и модель → готово, субтитры появятся внизу экрана.
 
@@ -78,8 +78,8 @@
 2. Клонируй репозиторий:
 
 ```bash
-git clone https://github.com/Anti6ot/Voice_Cocks.git
-cd Voice_Cocks
+git clone https://github.com/Anti6ot/Voice_Spell.git
+cd Voice_Spell
 ```
 
 3. Запусти:
@@ -147,7 +147,7 @@ cd Voice_Cocks
 ## 📁 Структура проекта
 
 ```
-Voice_Cocks/
+Voice_Spell/
 ├── server.py                 # бэкенд: WebSocket :8765 + HTTP-настройки :8766
 ├── config_server.py          # HTTP-сервер настроек (используется внутри server.py)
 ├── audio_capture.py          # захват звука через WASAPI
