@@ -194,7 +194,72 @@ npx electron .
 
 ---
 
+## 📦 Сборка установщика (для разработчиков)
+
+Установщик собирается автоматически в GitHub Actions при пуше тега:
+
+```bash
+git tag v1.2.1
+git push origin v1.2.1
+```
+
+Что делает workflow `.github/workflows/build.yml`:
+
+1. Ставит Python 3.12 и Node.js 20.
+2. Скачивает модель перевода `opus-mt-en-ru` (~160 МБ).
+3. Собирает Python-бэкенд через PyInstaller в режиме **onedir** (`dist/voicespell-backend/`).
+   Режим `onefile` больше не используется: он распаковывал модель в `%TEMP%` при каждом
+   запуске, из-за чего старт занимал 10–30 секунд и overlay уходил в бесконечное
+   «Переподключение...». `onedir` стартует за секунды.
+4. Собирает NSIS-установщик `VoiceSpell-Setup-<версия>.exe` через `electron-builder`
+   и прикрепляет его к GitHub Release.
+
+Локальная сборка (Windows, из корня проекта):
+
+```bash
+pip install -r requirements.txt pyinstaller
+
+pyinstaller --onedir --noconfirm --name voicespell-backend ^
+  --add-data "models;models" ^
+  --collect-all ctranslate2 --collect-all faster_whisper ^
+  --collect-all sentencepiece --collect-all av ^
+  --collect-all onnxruntime --collect-all tokenizers ^
+  --collect-all pyaudiowpatch --collect-all webrtcvad ^
+  --collect-all huggingface_hub --collect-all tqdm ^
+  --hidden-import=requests --hidden-import=websockets ^
+  --hidden-import=config_server server.py
+
+cd overlay
+npm install
+npx electron-builder --win
+```
+
+> Модель `models/opus-mt-en-ru` должна лежать в корне проекта до запуска PyInstaller
+> (в CI она скачивается шагом `Download translation model`).
+
+---
+
 ## 🐛 Решение проблем
+
+### Оверлей показывает «Переподключение...» и закрывается
+
+Значит бэкенд не запустился или упал. Смотри лог:
+
+```
+%APPDATA%\VoiceSpell\backend.log
+```
+
+Частые причины:
+
+| Симптом в логе | Что делать |
+|---|---|
+| `ModuleNotFoundError` | Сборка неполная — пересобери установщик (в CI уже добавлены `--hidden-import=requests` и `--collect-all`). |
+| `OSError: [WinError 10048]` | Порты `8765`/`8766` заняты старым процессом — заверши `voicespell-backend.exe` в Диспетчере задач. |
+| `charmap codec can't encode` | Исправлено в v1.2.1. Обнови приложение. |
+| Ошибка аудио-устройства | Выбери другое устройство в настройках (⚙). |
+
+Начиная с v1.2.1 бэкенд при падении сам перезапускается до 3 раз, а оверлей
+показывает реальную ошибку вместо бесконечной попытки подключения.
 
 ### «Устройства не найдены»
 
@@ -210,6 +275,18 @@ npx electron .
 cd overlay\node_modules\electron
 node install.js
 ```
+
+### `start_electron.bat`: «'...' is not recognized as an internal or external command»
+
+Файл сохранён с переводами строк LF — `cmd.exe` такие `.bat` разбирает неправильно
+(ломаются `echo`, `::`-комментарии и `!errorlevel!`). Восстанови правильные CRLF:
+
+```bash
+git checkout -- start_electron.bat
+```
+
+В репозитории за это отвечает `.gitattributes` (`*.bat text eol=crlf`), так что
+свежий клон и ZIP-архив с GitHub уже содержат правильные переводы строк.
 
 ### «Перевод обрывается на длинных фразах»
 

@@ -1,6 +1,6 @@
 {
   "name": "voicespell",
-  "version": "1.0.0",
+  "version": "1.2.1",
   "description": "Voice Spell — переводчик Discord/YouTube (EN->RU) в реальном времени",
   "author": "Anti6ot",
   "license": "Apache-2.0",
@@ -19,13 +19,14 @@
   "build": {
     "appId": "com.voicespell.app",
     "productName": "VoiceSpell",
+    "artifactName": "VoiceSpell-Setup-${version}.${ext}",
     "directories": {
       "output": "dist"
     },
     "extraResources": [
       {
-        "from": "../dist/voicespell-backend.exe",
-        "to": "backend/voicespell-backend.exe"
+        "from": "../dist/voicespell-backend",
+        "to": "backend"
       }
     ],
     "win": {

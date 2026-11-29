@@ -3,96 +3,119 @@ setlocal EnableExtensions EnableDelayedExpansion
 chcp 65001 >nul
 cd /d "%~dp0"
 
+rem UTF-8 для Python в этой консоли
+set "PYTHONUTF8=1"
+set "PYTHONIOENCODING=utf-8"
+
 echo ============================================================
-echo    Voice Spell — запуск (overlay + консоль с переводом)
+echo    Voice Spell - запуск (overlay + консоль с переводом)
 echo ============================================================
 echo.
 
-:: ------------------------------------------------------------------
-:: 1. Python 3.12
-:: ------------------------------------------------------------------
+rem ---------- 1. Python 3.12 ----------
 set "PY="
+
 where py >nul 2>nul
-if !errorlevel! equ 0 (
-    py -3.12 -c "import sys" >nul 2>nul
-    if !errorlevel! equ 0 set "PY=py -3.12"
-)
-if not defined PY (
-    python -c "import sys; exit(0 if sys.version_info[:2] == (3,12) else 1)" >nul 2>nul
-    if !errorlevel! equ 0 set "PY=python"
-)
-if not defined PY (
-    echo [ОШИБКА] Не найден Python 3.12.
-    echo   Скачайте: https://www.python.org/downloads/release/python-3120/
+if errorlevel 1 goto :try_python
+py -3.12 -c "import sys" >nul 2>nul
+if not errorlevel 1 set "PY=py -3.12"
+if defined PY goto :python_ok
+
+:try_python
+where python >nul 2>nul
+if errorlevel 1 goto :no_python
+python -c "import sys; raise SystemExit(0 if sys.version_info[:2] == (3, 12) else 1)" >nul 2>nul
+if not errorlevel 1 set "PY=python"
+if defined PY goto :python_ok
+
+:no_python
+echo [ОШИБКА] Не найден Python 3.12.
+echo   Скачай: https://www.python.org/downloads/release/python-3120/
+pause
+exit /b 1
+
+:python_ok
+
+rem ---------- 2. venv ----------
+if exist "venv\Scripts\python.exe" goto :venv_ok
+
+echo [1/3] Создаю venv...
+!PY! -m venv venv
+if errorlevel 1 (
+    echo [ОШИБКА] Не удалось создать venv.
     pause
     exit /b 1
 )
+goto :venv_done
 
-:: ------------------------------------------------------------------
-:: 2. venv
-:: ------------------------------------------------------------------
-if not exist "venv\Scripts\python.exe" (
-    echo [1/3] Создаю venv...
-    !PY! -m venv venv
-    if errorlevel 1 ( echo Ошибка venv. & pause & exit /b 1 )
-) else (
-    echo [1/3] venv уже есть.
-)
+:venv_ok
+echo [1/3] venv уже есть.
+:venv_done
 
-:: ------------------------------------------------------------------
-:: 3. Python-зависимости
-:: ------------------------------------------------------------------
-venv\Scripts\python.exe -c "import faster_whisper, pyaudiowpatch, webrtcvad, ctranslate2, sentencepiece, huggingface_hub, numpy, websockets" >nul 2>nul
+rem ---------- 3. Python-зависимости ----------
+venv\Scripts\python.exe -c "import faster_whisper, pyaudiowpatch, webrtcvad, ctranslate2, sentencepiece, huggingface_hub, numpy, websockets, requests, tqdm" >nul 2>nul
+if not errorlevel 1 goto :deps_ok
+
+echo [2/3] Устанавливаю зависимости Python...
+venv\Scripts\python.exe -m pip install --upgrade pip >nul
+venv\Scripts\python.exe -m pip install -r requirements.txt
 if errorlevel 1 (
-    echo [2/3] Устанавливаю зависимости Python...
-    venv\Scripts\python.exe -m pip install --upgrade pip >nul
-    venv\Scripts\python.exe -m pip install -r requirements.txt
-    if errorlevel 1 ( echo Ошибка установки. & pause & exit /b 1 )
-) else (
-    echo [2/3] Зависимости Python уже установлены.
+    echo [ОШИБКА] Установка зависимостей не удалась.
+    pause
+    exit /b 1
 )
+goto :deps_done
 
-:: ------------------------------------------------------------------
-:: 4. Node.js + Electron
-:: ------------------------------------------------------------------
+:deps_ok
+echo [2/3] Зависимости Python уже установлены.
+:deps_done
+
+rem ---------- 4. Node.js + Electron ----------
 where node >nul 2>nul
 if errorlevel 1 (
-    echo [ОШИБКА] Node.js не найден. Скачайте: https://nodejs.org/
+    echo [ОШИБКА] Node.js не найден. Скачай: https://nodejs.org/
     pause
     exit /b 1
 )
-if not exist "overlay\node_modules\electron\dist\electron.exe" (
-    echo [3/3] Устанавливаю Electron...
-    pushd overlay
-    if exist "package-lock.json" ( call npm ci ) else ( call npm install )
-    popd
-    if errorlevel 1 ( echo Ошибка установки Electron. & pause & exit /b 1 )
-) else (
-    echo [3/3] Electron уже установлен.
+
+if exist "overlay\node_modules\electron\dist\electron.exe" goto :electron_ok
+
+echo [3/3] Устанавливаю Electron...
+pushd overlay
+if exist "package-lock.json" ( call npm ci ) else ( call npm install )
+set "NPM_ERR=!errorlevel!"
+popd
+if not "!NPM_ERR!"=="0" (
+    echo [ОШИБКА] Установка Electron не удалась.
+    pause
+    exit /b 1
 )
+goto :electron_done
+
+:electron_ok
+echo [3/3] Electron уже установлен.
+:electron_done
 
 echo.
 echo Запускаю:
-echo   - консольное окно "Субтитры и перевод" (EN/RU)
+echo   - консоль "Субтитры и перевод" (EN/RU)
 echo   - окно настроек, затем overlay субтитров
 echo.
 
-:: ------------------------------------------------------------------
-:: 5. Бэкенд — видимое окно с логом субтитров и перевода.
-::    Он же поднимает HTTP-сервер настроек (:8766) и WebSocket (:8765).
-:: ------------------------------------------------------------------
+rem ---------- 5. Бэкенд в отдельном видимом окне ----------
 start "Субтитры и перевод" cmd /k "venv\Scripts\python.exe server.py"
 
-timeout /t 4 /nobreak >nul
+rem Даём бэкенду подняться. Overlay сам ждёт сервер до 2 минут.
+timeout /t 3 /nobreak >nul
 
-:: ------------------------------------------------------------------
-:: 6. Overlay Electron — напрямую, без консольного окна npx
-:: ------------------------------------------------------------------
+rem ---------- 6. Overlay (Electron напрямую, без окна npx) ----------
 start "Voice Spell Overlay" "overlay\node_modules\electron\dist\electron.exe" "overlay"
 
 echo.
 echo Готово.
-echo Закройте окно "Субтитры и перевод" и overlay, чтобы остановить приложение.
-echo Логи ошибок: config_server.log и backend_error.log.
+echo Закрой окно "Субтитры и перевод", чтобы остановить приложение.
+echo Лог: "%APPDATA%\VoiceSpell\backend.log"
+echo.
 
 endlocal
+exit /b 0

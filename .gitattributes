@@ -1,0 +1,4 @@
+# Windows batch files MUST have CRLF: cmd.exe misparses LF-only .bat files
+# (commands get mangled, e.g. "echo" becomes "cho").
+*.bat text eol=crlf
+*.cmd text eol=crlf

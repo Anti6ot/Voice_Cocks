@@ -105,6 +105,14 @@ document.addEventListener('mouseup', () => {
     }
 });
 
+// Курсор может уйти за пределы окна или окно потерять фокус — сбрасываем
+// состояние, чтобы overlay не остался «залипшим» и не перехватывал клики.
+window.addEventListener('blur', () => {
+    isDragging = false;
+    isResizing = false;
+    disableMouseEvents();
+});
+
 // Контейнер субтитров — интерактивен для скролла
 subtitleContainer.addEventListener('mouseenter', enableMouseEvents);
 subtitleContainer.addEventListener('mouseleave', () => {
@@ -146,8 +154,8 @@ function connect() {
         reconnectAttempts++;
         if (reconnectAttempts >= MAX_RECONNECT_ATTEMPTS) {
             translatedEl.textContent = 'Сервер отключён';
-            originalEl.textContent = 'Закрываю...';
-            setTimeout(() => window.electronAPI.quit(), 1200);
+            originalEl.textContent = 'Лог: %APPDATA%\\VoiceSpell\\backend.log';
+            setTimeout(() => window.electronAPI.quit(), 4000);
             return;
         }
         translatedEl.textContent = 'Переподключение...';

@@ -6,20 +6,29 @@ const fs = require('fs');
 let settingsWindow;
 let mainWindow;
 let backendProcess = null;
+let backendLogStream = null;
+let isQuitting = false;
+let backendRestarts = 0;
+let backendStartedAt = 0;
+
+const BACKEND_LOG = () => path.join(app.getPath('appData'), 'VoiceSpell', 'backend.log');
+const MAX_BACKEND_RESTARTS = 3;
+const BACKEND_RESTART_DELAY_MS = 2000;
+const BACKEND_STABLE_MS = 60000; // если бэкенд прожил минуту — счётчик сбоев сбрасываем
+
+function writeLog(line) {
+    try { fs.appendFileSync(BACKEND_LOG(), line + '\n'); } catch (e) {}
+}
 
 // В собранном приложении бэкенд (Python) встроен рядом с приложением.
 function startBackend() {
     if (!app.isPackaged) return; // в dev-режиме бэкенд запускается отдельно (start_electron.bat)
+    if (isQuitting) return;
 
     const backendPath = path.join(process.resourcesPath, 'backend', 'voicespell-backend.exe');
     const logDir = path.join(app.getPath('appData'), 'VoiceSpell');
-    const logFile = path.join(logDir, 'backend.log');
 
     try { fs.mkdirSync(logDir, { recursive: true }); } catch (e) {}
-
-    const writeLog = (line) => {
-        try { fs.appendFileSync(logFile, line + '\n'); } catch (e) {}
-    };
 
     writeLog('[main] Starting backend: ' + backendPath);
 
@@ -29,15 +38,41 @@ function startBackend() {
     }
 
     try {
-        const out = fs.createWriteStream(logFile, { flags: 'a' });
+        if (!backendLogStream) {
+            backendLogStream = fs.createWriteStream(BACKEND_LOG(), { flags: 'a' });
+            backendLogStream.on('error', () => { backendLogStream = null; });
+        }
         backendProcess = spawn(backendPath, [], {
             cwd: path.dirname(backendPath),
             windowsHide: true,
+            stdio: ['ignore', 'pipe', 'pipe'],
         });
-        backendProcess.stdout.pipe(out);
-        backendProcess.stderr.pipe(out);
+        backendStartedAt = Date.now();
+        // { end: false } — иначе pipe() закроет лог-файл при первом же
+        // завершении бэкенда, и после автоперезапуска писать будет некуда.
+        backendProcess.stdout.pipe(backendLogStream, { end: false });
+        backendProcess.stderr.pipe(backendLogStream, { end: false });
         backendProcess.on('error', (err) => writeLog('[main] spawn error: ' + err.message));
-        backendProcess.on('exit', (code, signal) => writeLog('[main] backend exited: code=' + code + ' signal=' + signal));
+        backendProcess.on('exit', (code, signal) => {
+            writeLog('[main] backend exited: code=' + code + ' signal=' + signal);
+            backendProcess = null;
+
+            if (isQuitting) return;
+
+            // Перезапускаем упавший бэкенд, но не бесконечно — иначе
+            // пользователь видит вечное «Переподключение...» без объяснений.
+            const livedMs = Date.now() - backendStartedAt;
+            if (livedMs >= BACKEND_STABLE_MS) backendRestarts = 0;
+
+            if (backendRestarts >= MAX_BACKEND_RESTARTS) {
+                writeLog('[main] backend падает слишком часто — автоперезапуск остановлен');
+                return;
+            }
+
+            backendRestarts++;
+            writeLog('[main] перезапуск бэкенда ' + backendRestarts + '/' + MAX_BACKEND_RESTARTS);
+            setTimeout(startBackend, BACKEND_RESTART_DELAY_MS);
+        });
     } catch (e) {
         writeLog('[main] startBackend error: ' + e.message);
     }
@@ -47,6 +82,10 @@ function stopBackend() {
     if (backendProcess) {
         try { backendProcess.kill(); } catch (e) {}
         backendProcess = null;
+    }
+    if (backendLogStream) {
+        try { backendLogStream.end(); } catch (e) {}
+        backendLogStream = null;
     }
 }
 
@@ -196,7 +235,10 @@ app.whenReady().then(() => {
     createSettingsWindow();
 });
 
-app.on('before-quit', stopBackend);
+app.on('before-quit', () => {
+    isQuitting = true;
+    stopBackend();
+});
 
 app.on('window-all-closed', () => {
     app.quit();

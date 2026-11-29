@@ -8,9 +8,17 @@ import sys
 
 # При запуске через pythonw.exe (без консоли) sys.stdout/stderr = None,
 # поэтому направляем вывод в лог-файл, чтобы print() не падал.
+# Лог кладём в APPDATA: папка установки (Program Files) доступна только админу.
 if sys.stdout is None:
+    _log_dir = os.path.join(
+        os.environ.get("APPDATA") or os.path.expanduser("~"), "VoiceSpell"
+    )
+    try:
+        os.makedirs(_log_dir, exist_ok=True)
+    except OSError:
+        pass
     sys.stdout = open(
-        os.path.join(os.path.dirname(os.path.abspath(__file__)), "config_server.log"),
+        os.path.join(_log_dir, "config_server.log"),
         "a", encoding="utf-8", buffering=1,
     )
 if sys.stderr is None:
@@ -43,6 +51,15 @@ def save_config(config):
 
 
 class ConfigHandler(BaseHTTPRequestHandler):
+    def do_OPTIONS(self):
+        # Electron грузит окно с file:// и делает preflight перед POST
+        # с Content-Type: application/json.
+        self.send_response(204)
+        self.send_header('Access-Control-Allow-Origin', '*')
+        self.send_header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
+        self.send_header('Access-Control-Allow-Headers', 'Content-Type')
+        self.end_headers()
+
     def do_GET(self):
         if self.path == '/devices':
             self.send_devices()

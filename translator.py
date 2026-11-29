@@ -10,11 +10,28 @@ import sentencepiece as spm
 
 
 def _get_model_dir():
-    """Каталог модели: в сборке — из _MEIPASS или APPDATA, иначе рядом с кодом."""
+    """Каталог модели: в сборке — рядом с exe/_internal или в _MEIPASS, иначе рядом с кодом.
+
+    В PyInstaller раскладка зависит от версии (onefile → _MEIPASS, onedir →
+    _internal рядом с exe, старые версии → папка рядом с exe), поэтому
+    перебираем все варианты и берём первый, где реально есть model.bin.
+    """
     if getattr(sys, "frozen", False):
-        bundled = os.path.join(getattr(sys, "_MEIPASS", ""), "models", "opus-mt-en-ru")
-        if os.path.isfile(os.path.join(bundled, "model.bin")):
-            return bundled
+        candidates = []
+
+        meipass = getattr(sys, "_MEIPASS", None)
+        if meipass:
+            candidates.append(os.path.join(meipass, "models", "opus-mt-en-ru"))
+
+        exe_dir = os.path.dirname(os.path.abspath(sys.executable))
+        candidates.append(os.path.join(exe_dir, "models", "opus-mt-en-ru"))
+        candidates.append(os.path.join(exe_dir, "_internal", "models", "opus-mt-en-ru"))
+
+        for path in candidates:
+            if os.path.isfile(os.path.join(path, "model.bin")):
+                return path
+
+        # Встроенной модели нет — скачаем в APPDATA при первом запуске.
         appdata = os.environ.get("APPDATA") or os.path.expanduser("~")
         return os.path.join(appdata, "VoiceSpell", "models", "opus-mt-en-ru")
     return os.path.join(os.path.dirname(os.path.abspath(__file__)), "models", "opus-mt-en-ru")

@@ -37,9 +37,13 @@ jobs:
         run: |
           python -c "from huggingface_hub import snapshot_download; snapshot_download(repo_id='ooeoeo/opus-mt-en-ru-ct2-float16', local_dir='models/opus-mt-en-ru', ignore_patterns=['*.git*', '*.md'])"
 
-      - name: Build Python backend (exe)
+      - name: Build Python backend (onedir)
         run: |
-          pyinstaller --onefile --noconfirm --name voicespell-backend `
+          # ВАЖНО: onedir, а не onefile. В onefile 160-МБ модель каждый раз
+          # распаковывается в %TEMP% (_MEIxxxx) — старт занимает 10-30 секунд,
+          # и overlay успевает уйти в бесконечное «Переподключение...».
+          # onedir запускается моментально.
+          pyinstaller --onedir --noconfirm --name voicespell-backend `
             --add-data "models;models" `
             --collect-all ctranslate2 `
             --collect-all faster_whisper `
@@ -66,7 +70,8 @@ jobs:
 
       - name: Verify build output
         run: |
-          dir dist\voicespell-backend.exe
+          dir dist\voicespell-backend\voicespell-backend.exe
+          dir dist\voicespell-backend\_internal\models\opus-mt-en-ru
           dir overlay\dist
 
       - name: Create GitHub Release
