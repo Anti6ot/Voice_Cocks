@@ -11,47 +11,143 @@ import time
 import argparse
 
 
+class _TeeStream:
+    """Пишет одновременно в несколько потоков (консоль + лог-файл)."""
+
+    def __init__(self, *streams):
+        self._streams = streams
+
+    def write(self, data):
+        for stream in self._streams:
+            try:
+                stream.write(data)
+            except (AttributeError, OSError, ValueError):
+                pass
+        for stream in self._streams:
+            try:
+                stream.flush()
+            except (AttributeError, OSError, ValueError):
+                pass
+        return len(data)
+
+    def flush(self):
+        for stream in self._streams:
+            try:
+                stream.flush()
+            except (AttributeError, OSError, ValueError):
+                pass
+
+    def isatty(self):
+        for stream in self._streams:
+            try:
+                if stream.isatty():
+                    return True
+            except (AttributeError, ValueError):
+                continue
+        return False
+
+    def reconfigure(self, **kwargs):
+        for stream in self._streams:
+            if hasattr(stream, "reconfigure"):
+                try:
+                    stream.reconfigure(**kwargs)
+                except (AttributeError, OSError, ValueError):
+                    pass
+
+
+def _open_log_stream():
+    """Лог-файл в APPDATA (нужен для сборки — окно консоли может быть закрыто)."""
+    if not getattr(sys, "frozen", False):
+        return None
+    appdata = os.environ.get("APPDATA") or os.path.expanduser("~")
+    path = os.path.join(appdata, "VoiceSpell", "backend.log")
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        return open(path, "a", encoding="utf-8", errors="replace", buffering=1)
+    except OSError:
+        return None
+
+
+def _open_console_stream():
+    """Поток реального окна консоли, даже если stdout перенаправлен (NUL/pipe).
+
+    Electron запускает бэкенд как консольное приложение, но его stdout может
+    смотреть в NUL. В этом случае единственный способ показать лог в окне —
+    открыть CONOUT$ напрямую и переключить кодовую страницу на UTF-8.
+    """
+    if os.name != "nt":
+        return sys.stdout
+
+    try:
+        if sys.stdout is not None and sys.stdout.isatty():
+            return sys.stdout  # консоль уже подключена напрямую (dev-запуск)
+    except (AttributeError, ValueError):
+        pass
+
+    try:
+        import ctypes
+
+        k32 = ctypes.windll.kernel32
+        k32.SetConsoleOutputCP(65001)
+        k32.SetConsoleCP(65001)
+        k32.SetConsoleTitleW("Voice Spell - субтитры и перевод")
+    except Exception:
+        pass
+
+    try:
+        return open("CONOUT$", "w", encoding="utf-8", errors="replace", buffering=1)
+    except OSError:
+        return None
+
+
 def _configure_stdio():
     """Готовит stdout/stderr к трём режимам работы.
 
     * консоль (dev-режим) — кодировку не трогаем (иначе кракозябры в cmd),
       но включаем errors="replace", чтобы print() никогда не падал на
       символах, которых нет в cp1251/cp866 (например, на эмодзи);
-    * pipe (запуск из Electron) — принудительный UTF-8, чтобы backend.log
-      читался нормально;
-    * pythonw / без консоли — пишем в лог-файл, иначе sys.stdout is None
-      и первый же print() уронит процесс.
+    * pipe/NUL (запуск из Electron) — пишем в окно консоли (CONOUT$) в UTF-8
+      и одновременно в backend.log;
+    * pythonw / без консоли — только лог-файл.
     """
-    appdata = os.environ.get("APPDATA") or os.path.expanduser("~")
-    log_path = os.path.join(appdata, "VoiceSpell", "backend.log")
+    console = _open_console_stream()
+    log_stream = _open_log_stream()
 
     for name in ("stdout", "stderr"):
         stream = getattr(sys, name)
+
         if stream is None:
+            # Консоли нет совсем: остаётся только лог-файл.
+            stream = console
+        elif (
+            getattr(sys, "frozen", False)
+            and console is not None
+            and console is not stream
+        ):
+            # stdout перенаправлен в NUL/pipe, но окно консоли есть.
+            stream = console
+        else:
             try:
-                os.makedirs(os.path.dirname(log_path), exist_ok=True)
-                stream = open(
-                    log_path, "a", encoding="utf-8", errors="replace", buffering=1
+                is_tty = stream.isatty()
+            except (AttributeError, ValueError):
+                is_tty = False
+            try:
+                stream.reconfigure(
+                    encoding=None if is_tty else "utf-8",
+                    errors="replace",
                 )
-            except OSError:
-                continue
+            except (AttributeError, ValueError, OSError):
+                # Старые/подменённые потоки могут не поддерживать reconfigure —
+                # это не повод падать, просто продолжаем работать как есть.
+                pass
+
+        if stream is None:
+            stream = log_stream
+        elif log_stream is not None and stream is not log_stream:
+            stream = _TeeStream(stream, log_stream)
+
+        if stream is not None:
             setattr(sys, name, stream)
-            continue
-
-        try:
-            is_tty = stream.isatty()
-        except (AttributeError, ValueError):
-            is_tty = False
-
-        try:
-            stream.reconfigure(
-                encoding=None if is_tty else "utf-8",
-                errors="replace",
-            )
-        except (AttributeError, ValueError, OSError):
-            # Старые/подменённые потоки могут не поддерживать reconfigure —
-            # это не повод падать, просто продолжаем работать как есть.
-            pass
 
 
 _configure_stdio()
